@@ -44,6 +44,7 @@ export default function SettingsPage() {
     data_retention_months: settings.data_retention_months || 24,
     reset_order_no: !!settings.reset_order_no,
     max_order_no: settings.max_order_no || 1000,
+    next_order_no: settings.next_order_no ? String(settings.next_order_no) : '',
   }))
   const [core, setCore] = useState(() => {
     const res = {}
@@ -161,6 +162,10 @@ export default function SettingsPage() {
       const maxNo = Number(s.max_order_no)
       if (!maxNo || maxNo < 10 || maxNo > 1000000) return toast('Max order number before reset must be between 10 and 1,000,000', 'error')
     }
+    if (s.next_order_no) {
+      const nextNo = Number(s.next_order_no)
+      if (!nextNo || nextNo < 1 || !Number.isInteger(nextNo)) return toast('Next order number must be a valid positive integer (e.g. 213)', 'error')
+    }
     if (s.custom_url && !/^https:\/\/[^\s]+$/i.test(s.custom_url.trim())) return toast('Custom URL must start with https://', 'error')
     setBusy(true)
 
@@ -192,6 +197,7 @@ export default function SettingsPage() {
       data_retention_months: Number(s.data_retention_months) || 24,
       reset_order_no: !!s.reset_order_no,
       max_order_no: Number(s.max_order_no) || 1000,
+      next_order_no: s.next_order_no ? parseInt(s.next_order_no, 10) : null,
       ...(can('branding') ? { brand_color: s.brand_color.trim() || null, hide_powered: s.hide_powered } : {}),
       ...(can('customDomain') ? { custom_url: s.custom_url.trim() || null } : {}),
       updated_at: new Date().toISOString(),
@@ -309,8 +315,6 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {isOwner && <PlanCard />}
-
       <div className="card">
         <H>Shop details</H>
         {inp('Shop name', 'name', { disabled: isStaff })}{inp('Second line (tagline)', 'tagline', { disabled: isStaff })}{inp('Address', 'address', { disabled: isStaff })}
@@ -388,6 +392,23 @@ export default function SettingsPage() {
         <div className="grid2">
           <div className="form-group"><label className="form-label">What do you call “Category”?</label><input className="form-input" maxLength={24} placeholder="Masala, Car Type…" value={s.category_label} onChange={e => setS({ ...s, category_label: e.target.value })} disabled={isStaff} /></div>
           <div className="form-group"><label className="form-label">Order number prefix</label><input className="form-input" maxLength={8} value={s.order_prefix} onChange={e => setS({ ...s, order_prefix: e.target.value })} disabled={isStaff} /></div>
+        </div>
+
+        <div className="form-group" style={{ marginBottom: 16 }}>
+          <label className="form-label">Next order number (start series from)</label>
+          <input
+            className="form-input"
+            type="number"
+            min="1"
+            placeholder="e.g. 213 (or leave blank to auto-increment)"
+            value={s.next_order_no}
+            onChange={e => setS({ ...s, next_order_no: e.target.value })}
+            disabled={isStaff}
+            style={{ maxWidth: 320 }}
+          />
+          <div className="text-muted" style={{ fontSize: '.76rem', marginTop: 4 }}>
+            Leave blank to continue auto-incrementing from your latest order. Set a number (e.g. 213) to jump or start a new sequential series.
+          </div>
         </div>
 
         <div style={{ background: 'var(--paper)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', marginBottom: 20 }}>

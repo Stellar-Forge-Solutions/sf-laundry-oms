@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS = {
   data_retention_months: 24,
   reset_order_no: false,
   max_order_no: 1000,
+  next_order_no: null,
 }
 export function mergeSettings(row) {
   const r = row || {}
