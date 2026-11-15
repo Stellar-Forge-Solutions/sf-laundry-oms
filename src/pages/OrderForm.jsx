@@ -25,6 +25,7 @@ export default function OrderForm() {
   const [discountMode, setDiscountMode] = useState('pct')
   const [notes, setNotes] = useState('')
   const [deliveryDate, setDeliveryDate] = useState('')
+  const [orderNoVal, setOrderNoVal] = useState('')
   const [pay, setPay] = useState('unpaid'), [paid, setPaid] = useState('')
   const [products, setProducts] = useState([])
   const [customers, setCustomers] = useState([])
@@ -62,13 +63,34 @@ export default function OrderForm() {
       setCustomers([...custMap.values()])
     })()
 
-    if (!id) return
+    if (!id) {
+      ;(async () => {
+        if (settings?.next_order_no) {
+          setOrderNoVal(String(settings.next_order_no))
+        } else {
+          try {
+            const { data } = await supabase
+              .from('orders')
+              .select('order_no')
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
+              .limit(1)
+              .maybeSingle()
+            const lastNo = Number(data?.order_no) || 0
+            const nextNo = (settings?.reset_order_no && lastNo >= (settings?.max_order_no || 1000)) ? 1 : lastNo + 1
+            setOrderNoVal(String(nextNo))
+          } catch {}
+        }
+      })()
+      return
+    }
     ;(async () => {
       const [{ data: o }, { data: its }] = await Promise.all([
         supabase.from('orders').select('*').eq('id', id).maybeSingle(),
         supabase.from('order_items').select('*').eq('order_id', id).order('created_at'),
       ])
       if (!o) return nav('/orders', { replace: true })
+      setOrderNoVal(o.order_no ? String(o.order_no) : '')
       setC({ name: o.customer_name, whatsapp: o.customer_whatsapp || '', email: o.customer_email || '' })
       setItems((its || []).map(i => ({
         ...i,
@@ -145,6 +167,10 @@ export default function OrderForm() {
     if (c.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email.trim())) return setErr('Email looks wrong (or leave it empty)')
     if (!items.length) return setErr('Add at least one item')
     if (pay === 'partial' && !(Number(paid) > 0 && Number(paid) < totals.total)) return setErr('For partly paid, enter an amount received that is less than the total')
+    const customOrderNo = orderNoVal ? parseInt(orderNoVal, 10) : null
+    if (orderNoVal && (!customOrderNo || customOrderNo <= 0 || isNaN(customOrderNo))) {
+      return setErr('Order number must be a valid positive number (e.g. 213 or 1001)')
+    }
     if (!guardWrite('Saving orders')) return
     setBusy(true)
 
@@ -155,14 +181,16 @@ export default function OrderForm() {
       payment_status: pay, amount_paid: pay === 'paid' ? totals.total : pay === 'partial' ? Number(paid) : 0,
       notes: f.notes ? notes.trim() || null : null, discount_percent: effPct, discount_amount: effAmt,
       delivery_date: deliveryDate ? deliveryDate : null,
+      order_no: customOrderNo,
       ...orderRowTotals(totals, effPct), updated_at: new Date().toISOString(),
     }
     let orderId = id
     let createdOrder = null
     if (id) {
       let { error } = await supabase.from('orders').update(row).eq('id', id)
-      if (error && (error.message?.includes('discount_percent') || error.message?.includes('discount_amount') || error.message?.includes('delivery_date'))) {
+      if (error && (error.message?.includes('discount_percent') || error.message?.includes('discount_amount') || error.message?.includes('delivery_date') || error.message?.includes('permission denied') || error.message?.includes('order_no'))) {
         const fallback = { ...row }
+        delete fallback.order_no
         if (error.message?.includes('discount_percent') || error.message?.includes('discount_amount')) {
           delete fallback.discount_percent; delete fallback.discount_amount
         }
@@ -179,8 +207,9 @@ export default function OrderForm() {
     } else {
       const first = settings.stages[0]
       let { data, error } = await supabase.from('orders').insert({ ...row, shop_id: shop.id, stage_key: first.key, created_by: user.email }).select().single()
-      if (error && (error.message?.includes('discount_percent') || error.message?.includes('discount_amount') || error.message?.includes('delivery_date'))) {
+      if (error && (error.message?.includes('discount_percent') || error.message?.includes('discount_amount') || error.message?.includes('delivery_date') || error.message?.includes('permission denied') || error.message?.includes('order_no'))) {
         const fallback = { ...row }
+        delete fallback.order_no
         if (error.message?.includes('discount_percent') || error.message?.includes('discount_amount')) {
           delete fallback.discount_percent; delete fallback.discount_amount
         }
@@ -367,7 +396,26 @@ export default function OrderForm() {
       )}
 
       <div className="card" style={{ marginBottom: 14 }}>
-        <div className="section-title" style={{ marginBottom: 12 }}>Customer</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+          <div className="section-title" style={{ margin: 0 }}>Customer</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <label style={{ fontSize: '.82rem', fontWeight: 700, color: 'var(--ink)' }}>Order #</label>
+            <div style={{ display: 'flex', alignItems: 'center', background: '#fff', border: '1.5px solid var(--border)', borderRadius: 8, padding: '3px 8px' }}>
+              <span style={{ fontSize: '.84rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: 4 }}>
+                {settings?.order_prefix ?? 'ORD-'}
+              </span>
+              <input
+                type="number"
+                min="1"
+                value={orderNoVal}
+                onChange={e => setOrderNoVal(e.target.value)}
+                placeholder="Auto"
+                style={{ border: 'none', outline: 'none', width: 90, fontSize: '.92rem', fontWeight: 700, color: 'var(--ink)' }}
+                title="Editable order number. Set a custom number (e.g. 213, 1001) for this order."
+              />
+            </div>
+          </div>
+        </div>
 
         {/* WhatsApp / Mobile number first */}
         <div className="form-group">
