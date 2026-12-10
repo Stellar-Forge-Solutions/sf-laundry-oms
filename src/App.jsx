@@ -38,7 +38,7 @@ function ProtectedRoute({ children }) {
 function PublicRoute({ children }) {
   const { session, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  if (session) return <Navigate to="/" replace />
+  if (session) return <Navigate to="/orders" replace />
   return children
 }
 
@@ -101,12 +101,22 @@ function PoweredBy() {
   )
 }
 
+function DecommBanner() {
+  return (
+    <div style={{ background: '#fff3cd', color: '#664d03', borderBottom: '1px solid #ffecb5', padding: '8px 14px', textAlign: 'center', fontSize: '0.82rem', fontWeight: 600 }}>
+      Notice: The web app is soon getting decommissioned and moving to the Android APK. Please reach out to your administrator.
+    </div>
+  )
+}
+
 function AppShell() {
   return (
     <div className="app-shell">
+      <DecommBanner />
       <Nav />
       <Routes>
         <Route path="/track/:token" element={<TrackPage />} />
+        <Route path="/app/track/:token" element={<TrackPage />} />
         <Route path="/bill/:token" element={<BillPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
