@@ -1,0 +1,12 @@
+/track/*  /track/index.html  200
+/login  /app.html  200
+/signup  /app.html  200
+/orders  /app.html  200
+/orders/*  /app.html  200
+/products  /app.html  200
+/customers  /app.html  200
+/settings  /app.html  200
+/billing  /app.html  200
+/connect-printer  /app.html  200
+/bill/*  /app.html  200
+/app/track/*  /app.html  200

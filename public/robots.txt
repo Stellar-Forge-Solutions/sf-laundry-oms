@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /track/
+Sitemap: https://laundry.stellarforgetech.in/sitemap.xml
