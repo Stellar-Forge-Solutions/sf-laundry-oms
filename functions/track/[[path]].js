@@ -3,8 +3,8 @@ export async function onRequest(context) {
   if (url.pathname === '/track/track.js') {
     return context.next();
   }
-  url.pathname = '/track/index.html';
-  const res = await context.env.ASSETS.fetch(new Request(url, context.request));
+  url.pathname = '/track/';
+  const res = await context.env.ASSETS.fetch(new Request(url.toString()));
   const headers = new Headers(res.headers);
   headers.set('X-Robots-Tag', 'noindex, nofollow');
   return new Response(res.body, { status: 200, headers });
